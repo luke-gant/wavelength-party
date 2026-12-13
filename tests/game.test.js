@@ -205,3 +205,94 @@ test('HTTP server serves frontend, shared modules, QR code, and health endpoint'
   }
 });
 
+test('Shared phone allows multiple players on one device with per-player locking', async () => {
+  const { server, closeAll } = createAppServer();
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const wsUrl = `ws://127.0.0.1:${port}/ws`;
+
+  const connectClient = () =>
+    new Promise((resolve, reject) => {
+      const ws = new WebSocket(wsUrl);
+      const queue = [];
+      const waiters = [];
+      ws.on('message', (data) => {
+        const parsed = JSON.parse(data.toString());
+        if (waiters.length > 0) waiters.shift()(parsed);
+        else queue.push(parsed);
+      });
+      const nextMsg = () =>
+        queue.length > 0 ? Promise.resolve(queue.shift()) : new Promise((r) => waiters.push(r));
+      ws.on('open', () => resolve({ ws, nextMsg }));
+      ws.on('error', reject);
+    });
+
+  const phone1 = await connectClient();
+  const phone2 = await connectClient();
+
+  try {
+    // Phone 1 hosts with 2 people sharing (Mia & Leo)
+    phone1.ws.send(JSON.stringify({ type: 'create_room', playerNames: ['Mia', 'Leo'] }));
+    const created = await phone1.nextMsg();
+    assert.equal(created.playerIds.length, 2);
+    const [miaId, leoId] = created.playerIds;
+    const code = created.room.code;
+
+    // Phone 2 joins solo as Sam
+    phone2.ws.send(JSON.stringify({ type: 'join_room', code, playerNames: ['Sam'] }));
+    const joined2 = await phone2.nextMsg();
+    const samId = joined2.playerIds[0];
+    await phone1.nextMsg(); // room_state
+    await phone2.nextMsg(); // room_state
+
+    // Add a 3rd person on Phone 2 in lobby
+    phone2.ws.send(JSON.stringify({ type: 'add_shared_player', playerName: 'Kai' }));
+    const sharedUpd = await phone2.nextMsg();
+    assert.equal(sharedUpd.playerIds.length, 2);
+    const kaiId = sharedUpd.playerIds[1];
+    await phone1.nextMsg(); // room_state
+    await phone2.nextMsg(); // room_state
+
+    // Start game: Mia (phone 1) is Psychic
+    phone1.ws.send(JSON.stringify({ type: 'start_game' }));
+    const s1 = await phone1.nextMsg();
+    const s2 = await phone2.nextMsg();
+    assert.equal(s1.room.round.psychicId, miaId);
+    assert.equal(typeof s1.room.round.target, 'number');
+    assert.equal(s2.room.round.target, null);
+
+    // Mia submits clue -> move to guess phase; target must now be hidden even on Phone 1 because Leo hasn't guessed!
+    phone1.ws.send(JSON.stringify({ type: 'submit_clue', playerId: miaId, clue: 'Sunset' }));
+    const g1 = await phone1.nextMsg();
+    const g2 = await phone2.nextMsg();
+    assert.equal(g1.room.round.phase, 'guess');
+    assert.equal(g1.room.round.target, null);
+    assert.equal(g2.room.round.target, null);
+
+    // Phone 1 cannot impersonate Sam
+    phone1.ws.send(JSON.stringify({ type: 'lock_guess', playerId: samId, value: 10 }));
+    const errMsg = await phone1.nextMsg();
+    assert.equal(errMsg.type, 'error');
+
+    // Leo (phone 1), Sam (phone 2), Kai (phone 2) each lock their own answers
+    phone1.ws.send(JSON.stringify({ type: 'lock_guess', playerId: leoId, value: 40 }));
+    await phone1.nextMsg();
+    await phone2.nextMsg();
+
+    phone2.ws.send(JSON.stringify({ type: 'lock_guess', playerId: samId, value: 65 }));
+    await phone1.nextMsg();
+    await phone2.nextMsg();
+
+    phone2.ws.send(JSON.stringify({ type: 'lock_guess', playerId: kaiId, value: 80 }));
+    const rev1 = await phone1.nextMsg();
+    const rev2 = await phone2.nextMsg();
+    assert.equal(rev1.room.round.phase, 'reveal');
+    assert.equal(rev2.room.round.phase, 'reveal');
+    assert.equal(rev1.room.round.revealData.results.length, 3);
+  } finally {
+    phone1.ws.close();
+    phone2.ws.close();
+    closeAll();
+  }
+});
+

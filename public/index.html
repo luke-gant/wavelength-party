@@ -70,12 +70,41 @@
           </button>
         </div>
 
+        <!-- Shared Phone Prompt -->
+        <div class="sharing-prompt">
+          <span class="sharing-question">Are you sharing this phone?</span>
+          <div class="sharing-pills" role="group" aria-label="Are you sharing this phone?">
+            <button id="share-mode-solo" type="button" class="share-pill active">
+              Just Me
+            </button>
+            <button id="share-mode-shared" type="button" class="share-pill">
+              Sharing Phone (2+)
+            </button>
+          </div>
+        </div>
+
+        <!-- Solo Name Input -->
+        <div id="solo-name-wrap" class="field">
+          <label for="solo-name">Your Name</label>
+          <input id="solo-name" type="text" maxlength="20" placeholder="e.g. Alex" autocomplete="nickname" />
+        </div>
+
+        <!-- Shared Phone Names List -->
+        <div id="shared-names-wrap" class="stack-sm hidden">
+          <div class="row-between">
+            <label class="muted small">People Sharing This Phone</label>
+            <button id="btn-add-home-person" type="button" class="btn btn-secondary btn-xs">
+              + Add Person
+            </button>
+          </div>
+          <div id="shared-name-inputs" class="stack-sm"></div>
+          <p class="muted tiny">
+            You’ll get a quick profile picker before each turn so nobody sees each other’s answers.
+          </p>
+        </div>
+
         <!-- Join Room Form -->
         <form id="form-join" class="stack-sm">
-          <div class="field">
-            <label for="join-name">Your Name</label>
-            <input id="join-name" type="text" maxlength="20" placeholder="e.g. Alex" autocomplete="nickname" required />
-          </div>
           <div class="field">
             <label for="join-code">Room Code</label>
             <input
@@ -94,78 +123,22 @@
 
         <!-- Create Room Form -->
         <form id="form-create" class="stack-sm hidden">
-          <div class="field">
-            <label for="create-name">Your Name</label>
-            <input id="create-name" type="text" maxlength="20" placeholder="e.g. Sam" autocomplete="nickname" required />
-          </div>
           <button type="submit" class="btn btn-primary btn-lg">Create Room</button>
         </form>
       </section>
 
       <section class="card pass-play-callout">
         <div>
-          <h3>Only Using One Phone?</h3>
-          <p class="muted">Pass-and-play hides the dial between turns so everyone still submits a secret answer.</p>
+          <h3>Everyone Sharing One Phone?</h3>
+          <p class="muted">Create a room with “Sharing Phone (2+)” to pass one phone around using the profile picker.</p>
         </div>
-        <button id="btn-open-passplay" type="button" class="btn btn-secondary">
-          Start Pass &amp; Play
+        <button id="btn-quick-onephone" type="button" class="btn btn-secondary">
+          Play on One Phone
         </button>
       </section>
     </main>
 
-    <!-- SCREEN 2: PASS & PLAY SETUP -->
-    <main id="screen-passplay-setup" class="screen">
-      <div class="screen-header">
-        <h2>Pass &amp; Play Setup</h2>
-        <p class="muted">Add 2 to 10 players on this phone.</p>
-      </div>
-
-      <section class="card stack-md">
-        <form id="form-add-local-player" class="row-gap">
-          <input
-            id="local-player-name"
-            type="text"
-            maxlength="20"
-            placeholder="Player name..."
-            autocomplete="off"
-          />
-          <button type="submit" class="btn btn-secondary">Add</button>
-        </form>
-
-        <ul id="local-players-list" class="player-list"></ul>
-
-        <div class="divider"></div>
-
-        <div class="settings-grid">
-          <label class="toggle-row">
-            <span>Closest Guess Bonus (+1 pt)</span>
-            <input id="pp-closest-bonus" type="checkbox" checked />
-          </label>
-          <label class="toggle-row">
-            <span>Psychic Earns Avg Points</span>
-            <input id="pp-psychic-scoring" type="checkbox" checked />
-          </label>
-          <label class="select-row">
-            <span>Points to Win</span>
-            <select id="pp-target-score">
-              <option value="12">12 pts (Quick)</option>
-              <option value="20" selected>20 pts (Standard)</option>
-              <option value="30">30 pts (Long)</option>
-              <option value="0">Endless</option>
-            </select>
-          </label>
-        </div>
-
-        <div class="row-gap">
-          <button id="btn-pp-back" type="button" class="btn btn-ghost">Back</button>
-          <button id="btn-pp-start" type="button" class="btn btn-primary btn-lg flex-1">
-            Start Game
-          </button>
-        </div>
-      </section>
-    </main>
-
-    <!-- SCREEN 3: MULTIPLAYER LOBBY -->
+    <!-- SCREEN 2: MULTIPLAYER LOBBY -->
     <main id="screen-lobby" class="screen">
       <section class="card room-banner">
         <div>
@@ -188,6 +161,18 @@
           <span class="muted small">Host controls start</span>
         </div>
         <ul id="lobby-players" class="player-list"></ul>
+
+        <div class="divider"></div>
+        <form id="form-lobby-add-shared" class="row-gap">
+          <input
+            id="lobby-shared-name"
+            type="text"
+            maxlength="20"
+            placeholder="Add someone sharing your phone..."
+            autocomplete="off"
+          />
+          <button type="submit" class="btn btn-secondary btn-sm">+ Add</button>
+        </form>
       </section>
 
       <section id="lobby-settings-card" class="card stack-sm">
@@ -236,7 +221,7 @@
       </div>
     </main>
 
-    <!-- SCREEN 4: ACTIVE GAME -->
+    <!-- SCREEN 3: ACTIVE GAME -->
     <main id="screen-game" class="screen">
       <!-- Score & Turn Strip -->
       <section class="game-status-bar">
@@ -249,14 +234,41 @@
         </button>
       </section>
 
-      <!-- Pass-and-Play Privacy Gate -->
-      <section id="privacy-gate" class="card privacy-gate hidden">
-        <div class="privacy-icon">🙈</div>
-        <h2 id="privacy-title">Pass the phone!</h2>
-        <p id="privacy-desc" class="muted"></p>
-        <button id="btn-privacy-ready" type="button" class="btn btn-primary btn-lg full-width">
-          I’m Ready — Reveal My Screen
+      <!-- Active Shared-Phone Profile Bar (when someone tapped into their profile) -->
+      <section id="active-profile-bar" class="active-profile-bar hidden">
+        <div class="player-left">
+          <span id="active-profile-dot" class="player-dot"></span>
+          <span class="small">Playing as <strong id="active-profile-name"></strong></span>
+        </div>
+        <button id="btn-switch-profile" type="button" class="btn btn-ghost btn-xs">
+          🙈 Hide / Switch
         </button>
+      </section>
+
+      <!-- Netflix-Style Profile Picker (when sharing a phone) -->
+      <section id="netflix-picker" class="netflix-picker hidden">
+        <div class="stack-sm center">
+          <span class="eyebrow" id="picker-phase-eyebrow">Secret Turn</span>
+          <h2 id="picker-title">Who’s holding the phone?</h2>
+          <p id="picker-subtitle" class="muted small">
+            Tap your profile so the other person doesn’t see your screen.
+          </p>
+        </div>
+
+        <div id="picker-clue-preview" class="clue-pill hidden">
+          <span class="eyebrow" id="picker-clue-author">Hint</span>
+          <div id="picker-clue-word" class="clue-word"></div>
+        </div>
+
+        <div id="picker-grid" class="picker-grid"></div>
+
+        <div id="picker-wait-box" class="card stack-sm hidden">
+          <span class="eyebrow">Waiting on Room</span>
+          <div id="picker-lock-chips" class="lock-chips"></div>
+          <button id="btn-picker-force-reveal" type="button" class="btn btn-ghost btn-xs hidden">
+            Reveal Now
+          </button>
+        </div>
       </section>
 
       <!-- Active Round Content -->
@@ -385,7 +397,7 @@
       </div>
     </main>
 
-    <!-- SCREEN 5: GAME OVER -->
+    <!-- SCREEN 4: GAME OVER -->
     <main id="screen-gameover" class="screen">
       <section class="card stack-md center">
         <div class="trophy-hero">🏆</div>
@@ -460,7 +472,7 @@
         <ul class="rules-list">
           <li><strong>1. The Psychic:</strong> Sees the secret target on the dial and a two-sided spectrum card (like <em>Cold ↔ Hot</em>), then gives one hint word or phrase.</li>
           <li><strong>2. Secret Guesses:</strong> Everyone else drags their own needle where they think the hint lands on the spectrum and locks in secretly.</li>
-          <li><strong>3. Big Reveal:</strong> Once everyone locks in, the shutter opens to show the target and every player’s needle!</li>
+          <li><strong>3. Sharing a Phone:</strong> If 2+ people share one phone, you’ll see a quick profile picker before each secret turn so nobody peeks!</li>
           <li><strong>4. Scoring:</strong> Bullseye = <strong>4 pts</strong>, Inner ring = <strong>3 pts</strong>, Outer ring = <strong>2 pts</strong>, plus <strong>+1 bonus</strong> for the closest answer!</li>
         </ul>
         <button type="button" class="btn btn-primary full-width" data-close-modal="modal-rules">

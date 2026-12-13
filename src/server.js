@@ -30,7 +30,7 @@ export function createAppServer() {
   const wss = new WebSocketServer({ server, path: '/ws' });
   const roomManager = new RoomManager();
 
-  // Map<ws, { code: string, playerId: string }>
+  // Map<ws, { code: string, deviceId: string, playerIds: string[] }>
   const clientMeta = new Map();
 
   app.use(express.json());
@@ -77,7 +77,6 @@ export function createAppServer() {
     }
   });
 
-  // Fallback to index.html for SPA routes
   app.get('/{*splat}', (_req, res) => {
     res.sendFile(path.join(ROOT_DIR, 'public', 'index.html'));
   });
@@ -94,10 +93,20 @@ export function createAppServer() {
       if (meta.code === room.code) {
         sendJson(ws, {
           type: 'room_state',
-          room: roomManager.sanitizeRoomForPlayer(room, meta.playerId)
+          room: roomManager.sanitizeRoomForPlayer(room, meta.playerIds)
         });
       }
     }
+  }
+
+  function resolveActor(meta, requestedId) {
+    if (requestedId) {
+      if (!meta.playerIds.includes(requestedId)) {
+        throw new Error('Selected player is not on this device.');
+      }
+      return requestedId;
+    }
+    return meta.playerIds[0];
   }
 
   wss.on('connection', (ws) => {
@@ -127,21 +136,28 @@ export function createAppServer() {
         if (type === 'create_room') {
           const prev = clientMeta.get(ws);
           if (prev) {
-            const oldRoom = roomManager.leaveRoom(prev.code, prev.playerId);
+            const oldRoom = roomManager.leaveRoom(prev.code, prev.playerIds);
             if (oldRoom) broadcastRoom(oldRoom);
           }
 
-          const { room, player } = roomManager.createRoom({
+          const { room, players, deviceId } = roomManager.createRoom({
             hostName: msg.playerName,
+            playerNames: msg.playerNames,
             settings: msg.settings
           });
 
-          clientMeta.set(ws, { code: room.code, playerId: player.id });
+          const playerIds = players.map((p) => p.id);
+          const reconnectTokens = players.map((p) => p.reconnectToken);
+          clientMeta.set(ws, { code: room.code, deviceId, playerIds });
+
           sendJson(ws, {
             type: 'joined',
-            playerId: player.id,
-            reconnectToken: player.reconnectToken,
-            room: roomManager.sanitizeRoomForPlayer(room, player.id)
+            playerId: players[0].id,
+            playerIds,
+            deviceId,
+            reconnectToken: reconnectTokens[0],
+            reconnectTokens,
+            room: roomManager.sanitizeRoomForPlayer(room, playerIds)
           });
           return;
         }
@@ -149,23 +165,31 @@ export function createAppServer() {
         if (type === 'join_room') {
           const prev = clientMeta.get(ws);
           if (prev && prev.code !== String(msg.code || '').trim().toUpperCase()) {
-            const oldRoom = roomManager.leaveRoom(prev.code, prev.playerId);
+            const oldRoom = roomManager.leaveRoom(prev.code, prev.playerIds);
             if (oldRoom) broadcastRoom(oldRoom);
           }
 
-          const { room, player, reconnected } = roomManager.joinRoom({
+          const { room, players, deviceId, reconnected } = roomManager.joinRoom({
             code: msg.code,
             playerName: msg.playerName,
-            reconnectToken: msg.reconnectToken
+            playerNames: msg.playerNames,
+            reconnectToken: msg.reconnectToken,
+            reconnectTokens: msg.reconnectTokens
           });
 
-          clientMeta.set(ws, { code: room.code, playerId: player.id });
+          const playerIds = players.map((p) => p.id);
+          const reconnectTokens = players.map((p) => p.reconnectToken);
+          clientMeta.set(ws, { code: room.code, deviceId, playerIds });
+
           sendJson(ws, {
             type: 'joined',
-            playerId: player.id,
-            reconnectToken: player.reconnectToken,
+            playerId: players[0].id,
+            playerIds,
+            deviceId,
+            reconnectToken: reconnectTokens[0],
+            reconnectTokens,
             reconnected,
-            room: roomManager.sanitizeRoomForPlayer(room, player.id)
+            room: roomManager.sanitizeRoomForPlayer(room, playerIds)
           });
           broadcastRoom(room);
           return;
@@ -179,62 +203,97 @@ export function createAppServer() {
         let room = null;
         switch (type) {
           case 'leave_room':
-            room = roomManager.leaveRoom(meta.code, meta.playerId);
+            room = roomManager.leaveRoom(meta.code, meta.playerIds);
             clientMeta.delete(ws);
             sendJson(ws, { type: 'left_room' });
             if (room) broadcastRoom(room);
             return;
 
+          case 'add_shared_player': {
+            const added = roomManager.addSharedPlayer(meta.code, meta.deviceId, msg.playerName);
+            room = added.room;
+            meta.playerIds.push(added.player.id);
+            const devicePlayers = room.players.filter((p) => meta.playerIds.includes(p.id));
+            sendJson(ws, {
+              type: 'shared_players_updated',
+              playerIds: meta.playerIds,
+              reconnectTokens: devicePlayers.map((p) => p.reconnectToken)
+            });
+            break;
+          }
+
+          case 'remove_shared_player': {
+            room = roomManager.removeSharedPlayer(meta.code, meta.deviceId, msg.playerId);
+            meta.playerIds = meta.playerIds.filter((id) => id !== msg.playerId);
+            const devicePlayers = room.players.filter((p) => meta.playerIds.includes(p.id));
+            sendJson(ws, {
+              type: 'shared_players_updated',
+              playerIds: meta.playerIds,
+              reconnectTokens: devicePlayers.map((p) => p.reconnectToken)
+            });
+            break;
+          }
+
           case 'update_settings':
-            room = roomManager.updateSettings(meta.code, meta.playerId, msg.settings);
+            room = roomManager.updateSettings(meta.code, meta.playerIds[0], msg.settings);
             break;
 
           case 'start_game':
-            room = roomManager.startGame(meta.code, meta.playerId);
+            room = roomManager.startGame(meta.code, meta.playerIds[0]);
             break;
 
           case 'skip_card':
-            room = roomManager.skipCard(meta.code, meta.playerId);
+            room = roomManager.skipCard(meta.code, resolveActor(meta, msg.playerId));
             break;
 
           case 'custom_card':
-            room = roomManager.setCustomCard(meta.code, meta.playerId, {
+            room = roomManager.setCustomCard(meta.code, resolveActor(meta, msg.playerId), {
               left: msg.left,
               right: msg.right
             });
             break;
 
           case 'submit_clue':
-            room = roomManager.submitClue(meta.code, meta.playerId, msg.clue);
+            room = roomManager.submitClue(
+              meta.code,
+              resolveActor(meta, msg.playerId),
+              msg.clue
+            );
             break;
 
-          case 'update_guess':
-            room = roomManager.updateGuess(meta.code, meta.playerId, msg.value);
-            // Only ack the sender so other players don't receive unnecessary broadcasts on every drag tick
+          case 'update_guess': {
+            const actorId = resolveActor(meta, msg.playerId);
+            room = roomManager.updateGuess(meta.code, actorId, msg.value);
             sendJson(ws, {
               type: 'guess_updated',
-              value: room.round.guesses[meta.playerId]?.value
+              playerId: actorId,
+              value: room.round.guesses[actorId]?.value
             });
             return;
+          }
 
           case 'lock_guess':
-            room = roomManager.lockGuess(meta.code, meta.playerId, msg.value);
+            room = roomManager.lockGuess(
+              meta.code,
+              resolveActor(meta, msg.playerId),
+              msg.value
+            );
             break;
 
           case 'unlock_guess':
-            room = roomManager.unlockGuess(meta.code, meta.playerId);
+            room = roomManager.unlockGuess(meta.code, resolveActor(meta, msg.playerId));
             break;
 
           case 'force_reveal':
-            room = roomManager.forceReveal(meta.code, meta.playerId);
+            room = roomManager.forceReveal(meta.code, meta.playerIds);
             break;
 
           case 'next_round':
-            room = roomManager.nextRound(meta.code, meta.playerId);
+            room = roomManager.nextRound(meta.code, meta.playerIds);
             break;
 
           case 'play_again':
-            room = roomManager.playAgain(meta.code, meta.playerId);
+            room = roomManager.playAgain(meta.code, meta.playerIds);
             break;
 
           default:
@@ -256,13 +315,12 @@ export function createAppServer() {
       const meta = clientMeta.get(ws);
       clientMeta.delete(ws);
       if (meta) {
-        const room = roomManager.setPlayerConnection(meta.code, meta.playerId, false);
+        const room = roomManager.setPlayerConnection(meta.code, meta.playerIds, false);
         if (room) broadcastRoom(room);
       }
     });
   });
 
-  // Heartbeat and room cleanup
   const heartbeatInterval = setInterval(() => {
     for (const ws of wss.clients) {
       if (ws.isAlive === false) {
@@ -285,7 +343,6 @@ export function createAppServer() {
   return { app, server, wss, roomManager, closeAll };
 }
 
-// Start server when run directly
 const isMain =
   process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
 
