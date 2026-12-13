@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <meta name="theme-color" content="#0b1020" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Wavelength" />
+  <title>Wavelength Party</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand" id="brand-home-btn" role="button" tabindex="0" aria-label="Wavelength Party Home">
+        <span class="brand-dot"></span>
+        <span class="brand-name">Wavelength</span>
+        <span id="mode-pill" class="mode-pill hidden"></span>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-sound" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound">
+          🔊
+        </button>
+        <button id="btn-rules" class="icon-btn" type="button" title="How to Play" aria-label="How to Play">
+          ?
+        </button>
+        <button id="btn-leave" class="icon-btn danger hidden" type="button" title="Leave Game" aria-label="Leave Game">
+          ✕
+        </button>
+      </div>
+    </header>
+
+    <!-- Toast Banner -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- SCREEN 1: HOME -->
+    <main id="screen-home" class="screen active">
+      <section class="hero-card">
+        <div class="hero-dial-preview" aria-hidden="true">
+          <div class="hero-arc"></div>
+          <div class="hero-needle"></div>
+        </div>
+        <h1>Read Minds.<br />See Who’s Closest.</h1>
+        <p class="subtitle">
+          Play Wavelength on your phones. Every player submits their own secret needle—then reveal together to crown the closest guess.
+        </p>
+      </section>
+
+      <section class="card stack-md">
+        <div class="tabs" role="tablist">
+          <button id="tab-join" class="tab-btn active" type="button" role="tab" aria-selected="true">
+            Join Room
+          </button>
+          <button id="tab-create" class="tab-btn" type="button" role="tab" aria-selected="false">
+            Host Room
+          </button>
+        </div>
+
+        <!-- Join Room Form -->
+        <form id="form-join" class="stack-sm">
+          <div class="field">
+            <label for="join-name">Your Name</label>
+            <input id="join-name" type="text" maxlength="20" placeholder="e.g. Alex" autocomplete="nickname" required />
+          </div>
+          <div class="field">
+            <label for="join-code">Room Code</label>
+            <input
+              id="join-code"
+              type="text"
+              maxlength="6"
+              placeholder="ABCD"
+              autocapitalize="characters"
+              autocomplete="off"
+              class="code-input"
+              required
+            />
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg">Join Friends</button>
+        </form>
+
+        <!-- Create Room Form -->
+        <form id="form-create" class="stack-sm hidden">
+          <div class="field">
+            <label for="create-name">Your Name</label>
+            <input id="create-name" type="text" maxlength="20" placeholder="e.g. Sam" autocomplete="nickname" required />
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg">Create Room</button>
+        </form>
+      </section>
+
+      <section class="card pass-play-callout">
+        <div>
+          <h3>Only Using One Phone?</h3>
+          <p class="muted">Pass-and-play hides the dial between turns so everyone still submits a secret answer.</p>
+        </div>
+        <button id="btn-open-passplay" type="button" class="btn btn-secondary">
+          Start Pass &amp; Play
+        </button>
+      </section>
+    </main>
+
+    <!-- SCREEN 2: PASS & PLAY SETUP -->
+    <main id="screen-passplay-setup" class="screen">
+      <div class="screen-header">
+        <h2>Pass &amp; Play Setup</h2>
+        <p class="muted">Add 2 to 10 players on this phone.</p>
+      </div>
+
+      <section class="card stack-md">
+        <form id="form-add-local-player" class="row-gap">
+          <input
+            id="local-player-name"
+            type="text"
+            maxlength="20"
+            placeholder="Player name..."
+            autocomplete="off"
+          />
+          <button type="submit" class="btn btn-secondary">Add</button>
+        </form>
+
+        <ul id="local-players-list" class="player-list"></ul>
+
+        <div class="divider"></div>
+
+        <div class="settings-grid">
+          <label class="toggle-row">
+            <span>Closest Guess Bonus (+1 pt)</span>
+            <input id="pp-closest-bonus" type="checkbox" checked />
+          </label>
+          <label class="toggle-row">
+            <span>Psychic Earns Avg Points</span>
+            <input id="pp-psychic-scoring" type="checkbox" checked />
+          </label>
+          <label class="select-row">
+            <span>Points to Win</span>
+            <select id="pp-target-score">
+              <option value="12">12 pts (Quick)</option>
+              <option value="20" selected>20 pts (Standard)</option>
+              <option value="30">30 pts (Long)</option>
+              <option value="0">Endless</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="row-gap">
+          <button id="btn-pp-back" type="button" class="btn btn-ghost">Back</button>
+          <button id="btn-pp-start" type="button" class="btn btn-primary btn-lg flex-1">
+            Start Game
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- SCREEN 3: MULTIPLAYER LOBBY -->
+    <main id="screen-lobby" class="screen">
+      <section class="card room-banner">
+        <div>
+          <span class="eyebrow">Room Code</span>
+          <div id="lobby-code" class="room-code-big">----</div>
+        </div>
+        <div class="row-gap">
+          <button id="btn-copy-link" type="button" class="btn btn-secondary btn-sm">
+            Copy Link
+          </button>
+          <button id="btn-show-qr" type="button" class="btn btn-primary btn-sm">
+            QR Invite
+          </button>
+        </div>
+      </section>
+
+      <section class="card stack-sm">
+        <div class="section-title-row">
+          <h3>Players (<span id="lobby-player-count">0</span>/10)</h3>
+          <span class="muted small">Host controls start</span>
+        </div>
+        <ul id="lobby-players" class="player-list"></ul>
+      </section>
+
+      <section id="lobby-settings-card" class="card stack-sm">
+        <h3>Game Rules</h3>
+        <div class="settings-grid">
+          <label class="toggle-row">
+            <span>Closest Guess Bonus (+1 pt)</span>
+            <input id="set-closest-bonus" type="checkbox" checked />
+          </label>
+          <label class="toggle-row">
+            <span>Psychic Earns Avg Points</span>
+            <input id="set-psychic-scoring" type="checkbox" checked />
+          </label>
+          <label class="toggle-row">
+            <span>Allow Custom Cards</span>
+            <input id="set-custom-cards" type="checkbox" checked />
+          </label>
+          <label class="select-row">
+            <span>Card Skips / Round</span>
+            <select id="set-max-skips">
+              <option value="0">0 skips</option>
+              <option value="1">1 skip</option>
+              <option value="2" selected>2 skips</option>
+              <option value="5">5 skips</option>
+            </select>
+          </label>
+          <label class="select-row">
+            <span>Points to Win</span>
+            <select id="set-target-score">
+              <option value="12">12 pts (Quick)</option>
+              <option value="20" selected>20 pts (Standard)</option>
+              <option value="30">30 pts (Long)</option>
+              <option value="0">Endless</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <div class="sticky-bottom-bar">
+        <button id="btn-start-game" type="button" class="btn btn-primary btn-lg full-width">
+          Start Game
+        </button>
+        <p id="lobby-wait-msg" class="muted center hidden">
+          Waiting for the host to start the game...
+        </p>
+      </div>
+    </main>
+
+    <!-- SCREEN 4: ACTIVE GAME -->
+    <main id="screen-game" class="screen">
+      <!-- Score & Turn Strip -->
+      <section class="game-status-bar">
+        <div class="round-badge">
+          Round <span id="game-round-num">1</span>
+        </div>
+        <div id="game-role-banner" class="role-banner"></div>
+        <button id="btn-scoreboard" type="button" class="score-pill-btn">
+          🏆 <span id="my-score-pill">0</span> pts
+        </button>
+      </section>
+
+      <!-- Pass-and-Play Privacy Gate -->
+      <section id="privacy-gate" class="card privacy-gate hidden">
+        <div class="privacy-icon">🙈</div>
+        <h2 id="privacy-title">Pass the phone!</h2>
+        <p id="privacy-desc" class="muted"></p>
+        <button id="btn-privacy-ready" type="button" class="btn btn-primary btn-lg full-width">
+          I’m Ready — Reveal My Screen
+        </button>
+      </section>
+
+      <!-- Active Round Content -->
+      <div id="game-stage" class="stack-md">
+        <!-- Spectrum Card -->
+        <section class="spectrum-card" id="spectrum-card">
+          <div class="spectrum-side left">
+            <span class="spectrum-arrow">←</span>
+            <span id="card-left" class="spectrum-label">Cold</span>
+          </div>
+          <div class="spectrum-divider">
+            <span id="card-category" class="card-cat-badge">Classic</span>
+          </div>
+          <div class="spectrum-side right">
+            <span class="spectrum-arrow">→</span>
+            <span id="card-right" class="spectrum-label">Hot</span>
+          </div>
+        </section>
+
+        <!-- Clue Display (during Guess & Reveal) -->
+        <section id="clue-display-box" class="clue-pill hidden">
+          <span class="eyebrow" id="clue-author-label">Psychic’s Hint</span>
+          <div id="clue-display-text" class="clue-word">Espresso</div>
+        </section>
+
+        <!-- The Interactive Dial -->
+        <section class="dial-card">
+          <div id="dial-container" class="dial-container"></div>
+
+          <!-- Fine-tune controls when guessing -->
+          <div id="dial-controls" class="dial-controls hidden">
+            <button id="btn-nudge-left" type="button" class="nudge-btn" aria-label="Nudge Left">
+              −1
+            </button>
+            <div class="dial-readout">
+              <span id="dial-value-text">50</span>
+              <span class="muted tiny">/ 100</span>
+            </div>
+            <button id="btn-nudge-right" type="button" class="nudge-btn" aria-label="Nudge Right">
+              +1
+            </button>
+          </div>
+        </section>
+
+        <!-- Psychic Clue Input Panel -->
+        <section id="panel-psychic-clue" class="card stack-sm hidden">
+          <div class="row-between">
+            <span class="eyebrow">Your Turn as Psychic</span>
+            <button id="btn-toggle-peek" type="button" class="btn btn-ghost btn-xs">
+              👁️ Hide Target
+            </button>
+          </div>
+
+          <div class="row-gap">
+            <button id="btn-skip-card" type="button" class="btn btn-secondary btn-sm flex-1">
+              🔄 New Card (<span id="skips-left">2</span>)
+            </button>
+            <button id="btn-custom-card" type="button" class="btn btn-secondary btn-sm flex-1">
+              ✏️ Custom Card
+            </button>
+          </div>
+
+          <form id="form-submit-clue" class="stack-sm">
+            <div class="field">
+              <label for="input-clue">Type a Hint Word or Phrase</label>
+              <input
+                id="input-clue"
+                type="text"
+                maxlength="60"
+                placeholder="One clue to guide everyone to the target..."
+                autocomplete="off"
+                required
+              />
+            </div>
+            <button type="submit" class="btn btn-primary btn-lg full-width">
+              Lock Hint &amp; Open Guessing
+            </button>
+          </form>
+        </section>
+
+        <!-- Guesser Action Panel -->
+        <section id="panel-guesser-action" class="card stack-sm hidden">
+          <p class="muted small center" id="guesser-instruction">
+            Drag the dial needle to match the hint, then lock in your secret answer.
+          </p>
+          <button id="btn-lock-guess" type="button" class="btn btn-primary btn-lg full-width">
+            Lock In My Answer
+          </button>
+          <button id="btn-unlock-guess" type="button" class="btn btn-secondary full-width hidden">
+            Answer Locked ✓ (Tap to Adjust)
+          </button>
+        </section>
+
+        <!-- Waiting / Lock Status Strip -->
+        <section id="panel-lock-status" class="card stack-sm hidden">
+          <div class="row-between">
+            <span class="eyebrow">Players Locking In</span>
+            <button id="btn-force-reveal" type="button" class="btn btn-ghost btn-xs hidden">
+              Reveal Now
+            </button>
+          </div>
+          <div id="lock-chips" class="lock-chips"></div>
+        </section>
+
+        <!-- Reveal Breakdown Panel -->
+        <section id="panel-reveal" class="card stack-sm hidden">
+          <div class="reveal-header">
+            <div>
+              <span class="eyebrow">Round Results</span>
+              <h3 id="reveal-headline">Closest Answer!</h3>
+            </div>
+            <div id="reveal-target-badge" class="target-badge">Target: 50</div>
+          </div>
+
+          <ul id="reveal-results-list" class="reveal-list"></ul>
+
+          <div id="reveal-psychic-row" class="psychic-summary-row"></div>
+
+          <button id="btn-next-round" type="button" class="btn btn-primary btn-lg full-width">
+            Next Round →
+          </button>
+          <p id="reveal-wait-msg" class="muted small center hidden">
+            Waiting for host or Psychic to start next round...
+          </p>
+        </section>
+      </div>
+    </main>
+
+    <!-- SCREEN 5: GAME OVER -->
+    <main id="screen-gameover" class="screen">
+      <section class="card stack-md center">
+        <div class="trophy-hero">🏆</div>
+        <h2 id="gameover-winner-title">Winner!</h2>
+        <p class="muted" id="gameover-subtitle">Final Standings</p>
+        <ul id="gameover-leaderboard" class="reveal-list"></ul>
+        <button id="btn-play-again" type="button" class="btn btn-primary btn-lg full-width">
+          Play Again
+        </button>
+        <button id="btn-gameover-home" type="button" class="btn btn-ghost full-width">
+          Back to Home
+        </button>
+      </section>
+    </main>
+
+    <!-- MODAL: QR INVITE -->
+    <div id="modal-qr" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-qr-title">
+      <div class="modal-backdrop" data-close-modal="modal-qr"></div>
+      <div class="modal-card stack-sm center">
+        <h3 id="modal-qr-title">Invite Friends</h3>
+        <p class="muted small">Scan with any iPhone or Android camera to join room <strong id="qr-room-code"></strong>.</p>
+        <div id="qr-image-wrap" class="qr-wrap"></div>
+        <div id="qr-url-text" class="qr-url"></div>
+        <div id="qr-lan-hint" class="muted tiny hidden"></div>
+        <button type="button" class="btn btn-secondary full-width" data-close-modal="modal-qr">
+          Done
+        </button>
+      </div>
+    </div>
+
+    <!-- MODAL: CUSTOM CARD -->
+    <div id="modal-custom-card" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-custom-title">
+      <div class="modal-backdrop" data-close-modal="modal-custom-card"></div>
+      <div class="modal-card stack-sm">
+        <h3 id="modal-custom-title">Create Custom Spectrum</h3>
+        <form id="form-custom-card" class="stack-sm">
+          <div class="field">
+            <label for="custom-left">Left Side (0)</label>
+            <input id="custom-left" type="text" maxlength="32" placeholder="e.g. Overrated" required />
+          </div>
+          <div class="field">
+            <label for="custom-right">Right Side (100)</label>
+            <input id="custom-right" type="text" maxlength="32" placeholder="e.g. Underrated" required />
+          </div>
+          <div class="row-gap">
+            <button type="button" class="btn btn-ghost flex-1" data-close-modal="modal-custom-card">
+              Cancel
+            </button>
+            <button type="submit" class="btn btn-primary flex-1">Use Card</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: SCOREBOARD -->
+    <div id="modal-scoreboard" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-score-title">
+      <div class="modal-backdrop" data-close-modal="modal-scoreboard"></div>
+      <div class="modal-card stack-sm">
+        <h3 id="modal-score-title">Scoreboard</h3>
+        <ul id="modal-score-list" class="reveal-list"></ul>
+        <button type="button" class="btn btn-secondary full-width" data-close-modal="modal-scoreboard">
+          Close
+        </button>
+      </div>
+    </div>
+
+    <!-- MODAL: RULES -->
+    <div id="modal-rules" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-rules-title">
+      <div class="modal-backdrop" data-close-modal="modal-rules"></div>
+      <div class="modal-card stack-sm">
+        <h3 id="modal-rules-title">How to Play Wavelength</h3>
+        <ul class="rules-list">
+          <li><strong>1. The Psychic:</strong> Sees the secret target on the dial and a two-sided spectrum card (like <em>Cold ↔ Hot</em>), then gives one hint word or phrase.</li>
+          <li><strong>2. Secret Guesses:</strong> Everyone else drags their own needle where they think the hint lands on the spectrum and locks in secretly.</li>
+          <li><strong>3. Big Reveal:</strong> Once everyone locks in, the shutter opens to show the target and every player’s needle!</li>
+          <li><strong>4. Scoring:</strong> Bullseye = <strong>4 pts</strong>, Inner ring = <strong>3 pts</strong>, Outer ring = <strong>2 pts</strong>, plus <strong>+1 bonus</strong> for the closest answer!</li>
+        </ul>
+        <button type="button" class="btn btn-primary full-width" data-close-modal="modal-rules">
+          Got It
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
